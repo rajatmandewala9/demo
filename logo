@@ -1,0 +1,33 @@
+Design and integrate a custom desktop application logo for the LocalMan JavaFX application (`client-ui` module, targeting Java 17):
+
+### 1. Logo Design & Multi-Resolution Icon Generation
+- Create a standalone uppercase **"LM"** monogram logo in a **realistic 3D extruded & beveled style**:
+  - **Shape & Framing:** Bold, thick geometric uppercase `LM` tightly cropped to fill ~92–96% of a square 1:1 canvas (NO outer square tile, NO box, NO circle background).
+  - **Color & Material:** Glossy Postman-orange (`#FF6C37` / `#FF9E4D` -> `#D94412`) front faces with realistic studio softbox specular highlights, beveled edges, and 3D depth shading.
+  - **Border & Extrusion:** Crisp black / deep gunmetal (`#0E0E13` -> `#26262E`) 3D extruded side-walls and clean outer contour outline so the orange `LM` pops sharply on both dark and light backgrounds.
+  - **Background:** 100% transparent (`TYPE_INT_ARGB` PNG).
+- Try generating the 3D artwork via an AI image generator on a pure flat `#FFFFFF` background and stripping the exterior white to transparent alpha; if the image generation service is unavailable or rate-limited, render it programmatically in pure Java 2D (`Graphics2D`, Euclidean distance-field smoothed 3D bevel normals with studio PBR lighting and multi-step depth extrusion) so there are zero external dependencies.
+- Export crisp bicubic-downscaled transparent PNGs into `client-ui/src/main/resources/icons/`:
+  - `logo-16.png`, `logo-32.png`, `logo-64.png`, `logo-128.png`, `logo-256.png`
+
+### 2. Centralized Icon & Dialog Helper (`com.apiclient.ui.AppIcons`)
+Create a centralized `AppIcons` utility class in `client-ui`:
+- Load and cache all 5 PNG sizes (`16, 32, 64, 128, 256`) from `/icons/logo-<size>.png`.
+- `AppIcons.apply(Stage stage)`: Set `stage.getIcons().setAll(getIcons())` so Windows/macOS/Linux shows the 3D `LM` icon in the taskbar, Alt+Tab switcher, and window title bar.
+- `AppIcons.prepare(Dialog<?> dialog, Node ownerNode)`:
+  - Set `dialog.initOwner(ownerWindow)` from `ownerNode.getScene().getWindow()`.
+  - Copy active theme stylesheets (`dark.css` / `light.css`) from the owner scene onto `dialog.getDialogPane().getStylesheets()`.
+  - Set `dlgStage.getIcons().setAll(getIcons())` on the dialog's `Stage` both immediately (if attached) and via a `dialog.showingProperty()` listener so the default Java coffee-cup icon never appears on any dialog.
+- `AppIcons.createLogoView(double size)`: Return a smooth, aspect-preserved `ImageView` using `/icons/logo-64.png` (e.g., `34x34` for the top header bar).
+
+### 3. Wire Icons Everywhere in `client-ui`
+- **`ApiClientApp`:** Call `AppIcons.apply(stage)` on the primary `Stage` and replace the top-left header text badge with `AppIcons.createLogoView(34)`.
+- **All Dialogs, Alerts, and Input Prompts:** Wrap every `new Dialog<>()`, `new Alert(...)`, and `new TextInputDialog(...)` with `AppIcons.prepare(..., ownerNode)` across:
+  - `SidebarPane` (New Collection, New Folder, New Subfolder, New Environment, Paste cURL, Environments & Globals editor, Error alerts)
+  - `RequestTabView` (Code Snippet dialog, SSL/TLS & Proxy settings dialog)
+  - `MessageQueueView` (New/Edit MQ Broker Profile dialog, Error alerts)
+  - `CollectionRunnerView` (Report export Error alerts)
+
+### 4. Verification
+- Run `mvn -B -pl client-ui clean compile` (and `mvn -B test`) to verify all icon PNGs are copied into `target/classes/icons/` and all modules build cleanly under Java 17.
+- Launch with `mvn -pl client-ui javafx:run` and verify the transparent 3D orange `LM` logo appears in the OS taskbar, main window title bar, top header bar, and every dialog box title bar.
